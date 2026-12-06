@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ r.product }} {{ r.description }} - Price change explainer{% endblock %}
+{% block body %}
+{% set t = r.totals %}
+<p><a href="{{ url_for('index') }}">&larr; All products</a></p>
+<h1>{{ r.product }} &middot; {{ r.description }}: why did the cost change?</h1>
+
+<div class="card grid">
+  <div class="stat"><span>Last year ({{ r.old_costing_date or 'no old BOM' }})</span><b>MYR {{ '%.4f' % t.old_material if t.old_material is not none else '–' }}</b></div>
+  <div class="stat"><span>Now (SAP, {{ r.costing_date }})</span><b>MYR {{ '%.4f' % t.new_material }}</b></div>
+  <div class="stat"><span>Change in material cost</span><b class="{{ 'up' if t.delta > 0 else 'down' }}">{{ '%+.4f' % t.delta }}{% if t.delta_pct is not none %} ({{ '%+.2f' % t.delta_pct }}%){% endif %}</b></div>
+  <div class="stat"><span>From supplier prices</span><b>{{ '%+.4f' % t.price_part }}</b></div>
+  <div class="stat"><span>From exchange rates</span><b>{{ '%+.4f' % t.fx_part }}</b></div>
+  <div class="stat"><span>Product cost incl. labour {{ (t.labour_pct*100)|round|int }}% + overhead {{ (t.overhead_pct*100)|round|int }}%</span><b>{{ '%+.4f' % t.delta_product_cost }}</b></div>
+</div>
+<p class="muted">
+  {% if t.recost_matches_sap %}<span class="pill ok">✓ checked</span> Re-costing every item from the price lists reproduces SAP's cost (MYR {{ '%.4f' % t.recost_material_total }}).
+  {% else %}<span class="pill bad">re-costing differs from SAP</span> see the item notes below.{% endif %}
+  Items: {{ r.counts.up }} up, {{ r.counts.down }} down, {{ r.counts.unchanged }} unchanged{% if r.counts.added %}, {{ r.counts.added }} added{% endif %}{% if r.counts.removed %}, {{ r.counts.removed }} removed{% endif %}.
+  <a href="{{ url_for('product_csv', product=r.product) }}">Download as CSV</a>
+</p>
+{% for f in r.flags %}<p class="notice">{{ f.detail }}</p>{% endfor %}
+
+<h2>Explanation</h2>
+<div class="card" id="answer" aria-live="polite">
+  <p><button type="button" id="ask">Explain with AI</button>
+     <button type="button" class="secondary" id="norules">Rule-based summary (no AI)</button></p>
+  <p class="muted">The AI only summarises the supplier remarks shown below. Every reason it gives is checked against these remarks before it is shown.</p>
+</div>
+
+<h2>Items, largest effect first</h2>
+<table>
+<thead><tr><th>Item</th><th class="num">Unit cost last year</th><th class="num">Unit cost now</th><th class="num">Qty</th>
+<th class="num">Effect on product (MYR)</th><th class="num hide-sm">Share</th><th class="num hide-sm">of which FX</th><th>Reason recorded?</th></tr></thead>
+<tbody>
+{% for it in r["items"] %}
+<tr id="item-{{ it.material }}">
+  <td><b>{{ it.material }}</b> {{ it.description }}<br>
+    <span class="pill {{ 'bad' if it.direction=='up' else ('ok' if it.direction=='down' else '') }}">{{ it.direction }}</span></td>
+  <td class="num">{{ '%.5f' % it.old_unit if it.old_unit is not none else '–' }}</td>
+  <td class="num">{{ '%.5f' % it.new_unit if it.new_unit is not none else '–' }}</td>
+  <td class="num">{{ '%g' % it.qty_new }} {{ it.uom }}</td>
+  <td class="num {{ 'up' if it.contribution > 0.00005 else ('down' if it.contribution < -0.00005 else '') }}">{{ '%+.4f' % it.contribution }}</td>
+  <td class="num hide-sm">{{ ('%+.1f%%' % it.share_of_change_pct) if it.share_of_change_pct is not none else '' }}</td>
+  <td class="num hide-sm">{{ '%+.4f' % it.fx_part }}</td>
+  <td>{% set lab = {'explained':('ok','yes'),'partly_explained':('warn','partly'),'unexplained':('bad','no specific reason'),'exchange_rate_only':('warn','exchange rate only'),'unchanged':('','–'),'bom_change':('warn','BOM change')} %}
+      <span class="pill {{ lab[it.status][0] }}">{{ lab[it.status][1] }}</span></td>
+</tr>
+<tr><td colspan="8" style="background:#fafbfc">
+<details {% if loop.index <= 3 %}open{% endif %}><summary>Suppliers, remarks for {{ r.costing_date[:4] }} and sources ({{ it.evidence|length }} price changes)</summary>
+  <table style="margin:6px 0">
+  <thead><tr><th>Supplier</th><th class="num">Last year (MYR/unit)</th><th class="num">Now (MYR/unit)</th><th class="num">Own-currency change</th><th class="num">Effect via price</th><th class="num">Effect via FX</th></tr></thead>
+  {% for s in it.suppliers %}<tr>
+    <td>{{ s.name }} {% if s.status != 'both' %}<span class="pill warn">{{ s.status.replace('_',' ') }}</span>{% endif %}
+        {% if s.price_from == 'SAP condition' %}<span class="pill warn">SAP price used</span>{% endif %}</td>
+    <td class="num">{{ '%.5f' % s.old_myr if s.old_myr is not none else '–' }} {{ s.old_currency or '' }}</td>
+    <td class="num">{{ '%.5f' % s.new_myr if s.new_myr is not none else '–' }} {{ s.new_currency or '' }}</td>
+    <td class="num">{{ ('%+.2f%%' % s.own_currency_change_pct) if s.own_currency_change_pct is not none else '' }}</td>
+    <td class="num">{{ '%+.5f' % (s.price_effect * it.qty_new) }}</td>
+    <td class="num">{{ '%+.5f' % (s.fx_effect * it.qty_new) }}</td></tr>{% endfor %}
+  </table>
+  <table>
+  <thead><tr><th>Effective</th><th>Supplier</th><th class="num">Price</th><th class="num">Change</th><th>Remark (as written)</th><th>Source</th></tr></thead>
+  {% for e in it.evidence %}<tr>
+    <td style="white-space:nowrap">{{ e.effective }}</td><td>{{ e.supplier }}</td>
+    <td class="num">{{ e.currency }} {{ e.price }}{% if e.per and e.per != 1 %}/{{ e.per }}{% endif %}</td>
+    <td class="num">{{ ('%+.2f%%' % e.change_pct) if e.change_pct is not none else '' }}</td>
+    <td>{% if e.remark %}<span class="quote">&ldquo;{{ e.remark }}&rdquo;</span>{% else %}<span class="muted">(blank)</span>{% endif %}
+      {% for f in e.flags if f not in ('supplier_carried_down','supplier_name_prefix_matched') %}<span class="pill {{ 'bad' if f in ('remark_contradicts_price','possible_instruction_in_supplier_text','price_differs_from_sap') else 'warn' }}">{{ f.replace('_',' ') }}</span>{% endfor %}</td>
+    <td class="src">{{ e.source_label }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No price change recorded in the price list this year.</td></tr>{% endfor %}
+  </table>
+  {% for f in it.flags %}<p class="notice" style="margin:6px 0">{{ f.detail }}{% if f.source %} <span class="src">({{ f.source.file }}{% if f.source.sheet %} / {{ f.source.sheet }}{% endif %} / row {{ f.source.row }})</span>{% endif %}</p>{% endfor %}
+  {% if it.projection %}<p class="muted">Next year: quotes received so far would move this item by MYR {{ '%+.4f' % it.projection.product_effect }} on this product ({{ it.projection.note }}).
+    {% if it.projection.pending_quotes %}<span class="pill warn">no reply yet: {{ it.projection.pending_quotes|join(', ') }}</span>{% endif %}</p>{% endif %}
+</details></td></tr>
+{% endfor %}
+</tbody></table>
+<p class="muted">Next year's quotes received so far (2027 rows, today's exchange rates) would change this product's material cost by MYR {{ '%+.4f' % t.next_year_effect }}.</p>
+{% endblock %}
+{% block script %}
+<script>
+async function ask(useAi){
+  const box = document.getElementById('answer');
+  box.innerHTML = '<p><span class="spinner"></span> ' + (useAi ? 'Asking the AI (up to 30 seconds)...' : 'Building the summary...') + '</p>';
+  try { const r = await post('{{ url_for("api_explain", product=r.product) }}', {use_ai:useAi}); box.innerHTML = r.html; }
+  catch(e){ box.innerHTML = '<p class="error">Could not get an answer: ' + e.message + '. The comparison below is still correct.</p>'; }
+}
+document.getElementById('ask').onclick = () => ask(true);
+document.getElementById('norules').onclick = () => ask(false);
+</script>
+{% endblock %}

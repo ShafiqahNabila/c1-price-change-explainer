@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Data checks</h1>
+<p class="muted">Problems found while reading the files. Nothing is changed in the source files; problems are reported here instead of hidden.</p>
+<h2>Price list and SAP disagree ({{ conflicts|length }})</h2>
+<table><thead><tr><th>Type</th><th>Where</th><th>Detail</th></tr></thead>
+{% for c in conflicts %}<tr><td>{{ c.type.replace('_',' ') }}</td><td>{{ c.where }}</td><td>{{ c.detail }}</td></tr>{% else %}<tr><td colspan="3">None</td></tr>{% endfor %}</table>
+<h2>File problems ({{ file_issues|length }})</h2>
+<table><thead><tr><th>Type</th><th>File</th><th>Detail</th></tr></thead>
+{% for c in file_issues %}<tr><td>{{ c.type.replace('_',' ') }}</td><td>{{ c.file }}{% if c.sheet %} / {{ c.sheet }}{% endif %}</td><td>{{ c.detail }}</td></tr>{% else %}<tr><td colspan="3">None</td></tr>{% endfor %}</table>
+<h2>Rows needing attention ({{ rows|length }})</h2>
+<table><thead><tr><th>Type</th><th>Where</th><th>Detail</th></tr></thead>
+{% for c in rows %}<tr><td>{{ c.type.replace('_',' ') }}</td><td>{{ c.where }}</td><td>{{ c.detail }}</td></tr>{% else %}<tr><td colspan="3">None</td></tr>{% endfor %}</table>
+{% endblock %}
