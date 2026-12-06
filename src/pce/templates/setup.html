@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Setup - Price change explainer{% endblock %}
+{% block body %}
+<h1>{% if first %}Welcome: first-time setup{% else %}Settings{% endif %}</h1>
+<p class="muted">Your settings are saved on this computer only, in your own user folder. The key is never shown again in full.</p>
+
+<div class="card">
+  <h2 style="margin-top:0">1. Your OpenAI API key</h2>
+  <p class="muted">The key is yours, and OpenAI charges your account for each question (a fraction of a US cent each).
+     Get a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>.</p>
+  <label for="key">API key {% if masked %}<span class="muted">(saved: {{ masked }}; leave empty to keep it)</span>{% endif %}</label>
+  <div class="row">
+    <input type="password" id="key" autocomplete="off" placeholder="sk-...">
+    <button type="button" id="testkey">Test key</button>
+  </div>
+  <p id="keymsg" role="status" aria-live="polite"></p>
+  <details><summary>Advanced</summary>
+    <label for="model">Model</label>
+    <input type="text" id="model" value="{{ s.LLM_MODEL or 'gpt-5-mini' }}">
+  </details>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">2. Where are the files?</h2>
+  <label for="exp">Folder with the SAP export files (SAP_EXPORT_BOM.csv and others)</label>
+  <div class="row"><input type="text" id="exp" value="{{ s.SAP_EXPORT_DIR }}"><button type="button" class="secondary" data-pick="exp">Browse&hellip;</button></div>
+  <label for="com">Folder with the company's Excel files (price_lists and Old Product Bom)</label>
+  <div class="row"><input type="text" id="com" value="{{ s.COMPANY_FILES_DIR }}"><button type="button" class="secondary" data-pick="com">Browse&hellip;</button></div>
+  <p style="margin-top:12px">
+    <button type="button" class="secondary" id="checkf">Check folders</button>
+    {% if sample %}<button type="button" class="secondary" id="usesample">Use sample data</button>{% endif %}
+  </p>
+  <p id="foldermsg" role="status" aria-live="polite"></p>
+</div>
+
+<p><button type="button" id="save" disabled>Save and start</button> <span id="savemsg" role="status" aria-live="polite"></span></p>
+{% endblock %}
+{% block script %}
+<script>
+let keyOk = {{ 'true' if masked else 'false' }}, foldersOk = {{ 'true' if (s.SAP_EXPORT_DIR and s.COMPANY_FILES_DIR) or s.USE_SAMPLE_DATA == 'true' else 'false' }}, sample = {{ 'true' if s.USE_SAMPLE_DATA == 'true' else 'false' }};
+const $ = id => document.getElementById(id);
+function upd(){ $('save').disabled = !(keyOk && foldersOk); }
+upd();
+$('key').addEventListener('input', () => { keyOk = false; upd(); });
+$('testkey').onclick = async () => {
+  $('keymsg').innerHTML = '<span class="spinner"></span> Testing...';
+  try { const r = await post('{{ url_for("setup_test_key") }}', {key:$('key').value, model:$('model').value});
+        keyOk = r.ok; $('keymsg').textContent = (r.ok ? '✓ ' : '✗ ') + r.message; }
+  catch(e){ keyOk=false; $('keymsg').textContent = '✗ ' + e.message; }
+  upd();
+};
+async function check(useSample){
+  const r = await post('{{ url_for("setup_check_folders") }}', {export_dir:$('exp').value, company_dir:$('com').value, sample:useSample});
+  foldersOk = r.export_ok && r.company_ok; sample = useSample;
+  $('foldermsg').textContent = (foldersOk ? '✓ ' : '✗ ') + r.messages.join(' · ') + (useSample ? ' (built-in sample data)' : '');
+  upd();
+}
+$('checkf').onclick = () => check(false);
+if ($('usesample')) $('usesample').onclick = () => check(true);
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = async () => {
+  const r = await post('{{ url_for("setup_pick_folder") }}');
+  if (r.path) { $(b.dataset.pick).value = r.path; } else if (r.message) { $('foldermsg').textContent = r.message; }
+});
+$('save').onclick = async () => {
+  $('savemsg').innerHTML = '<span class="spinner"></span> Loading the files...';
+  const r = await post('{{ url_for("setup_save") }}', {key:$('key').value, model:$('model').value, export_dir:$('exp').value, company_dir:$('com').value, sample:sample});
+  if (r.ok) location.href = '{{ url_for("index") }}'; else $('savemsg').textContent = '✗ ' + r.message;
+};
+</script>
+{% endblock %}

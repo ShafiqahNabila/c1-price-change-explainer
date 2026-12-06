@@ -1,0 +1,23 @@
+{% if meta.error %}<p class="notice">{{ meta.error }}</p>{% endif %}
+{% if a.fact_line %}<p><b>{{ a.fact_line }}</b></p><p>{{ a.headline }}</p>{% else %}<p><b>{{ a.headline }}</b></p>{% endif %}
+{% if meta.mode == 'ai' %}
+<p class="src">Answer by {{ meta.model }} &middot; prompt {{ meta.prompt_version }} &middot; {{ meta.tokens_in }} tokens in, {{ meta.tokens_out }} out &middot; {{ meta.latency_s }} s &middot;
+  {% if a.checks_passed %}<span class="pill ok">✓ every cited reason found in the data</span>
+  {% else %}<span class="pill warn">some AI statements were removed: not supported by the data</span>{% endif %}</p>
+{% else %}<p class="src">Rule-based summary (no AI).</p>{% endif %}
+
+{% if a.themes %}<h3>Reasons given by suppliers, by theme</h3>
+<ul>{% for th in a.themes %}<li><b>{{ th.theme }}</b>: {{ th.summary }}
+  <ul>{% for i in th.evidence_ids[:6] %}{% set e = ev[i] %}<li><span class="quote">&ldquo;{{ e.remark }}&rdquo;</span> &mdash; {{ e.supplier }}, {{ items[e.material].description }}, {{ e.effective }}
+     <span class="src">{{ e.source_label }}</span></li>{% endfor %}
+  {% if th.evidence_ids|length > 6 %}<li class="muted">and {{ th.evidence_ids|length - 6 }} more</li>{% endif %}</ul></li>{% endfor %}</ul>{% endif %}
+
+<h3>Item by item</h3>
+<ul>{% for x in a["items"] %}{% set it = items[x.material] %}
+<li><a href="#item-{{ x.material }}">{{ x.material }} {{ it.description }}</a> ({{ '%+.4f' % it.contribution }} MYR):
+  {{ x.explanation }}
+  {% if x.source != 'ai' and meta.mode == 'ai' %}<span class="pill warn">{{ x.source }}</span>{% endif %}
+  {% if x.evidence_ids %}<br><span class="src">Sources: {% for i in x.evidence_ids %}{{ ev[i].source_label }}{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
+</li>{% endfor %}</ul>
+
+{% if a.cautions %}<h3>Cautions</h3><ul>{% for c in a.cautions %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}

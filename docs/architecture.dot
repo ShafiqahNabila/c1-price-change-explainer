@@ -1,0 +1,29 @@
+digraph G {
+  rankdir=TB; splines=true; nodesep=0.35; ranksep=0.55;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#ffffff", color="#5b6b7b"];
+  edge [fontname="Helvetica", fontsize=9, color="#5b6b7b"];
+  subgraph cluster_legacy { label="LEGACY (unchanged, read only)"; style="rounded,dashed"; color="#9a6b00"; fontname="Helvetica-Bold"; fontsize=11;
+    sap [label="Legacy SAP system\n(Docker, display only)\nMM03 / CS03 / ME13 / SE16", fillcolor="#fff4d6"];
+    db [label="SQL Server DB\nNO ACCESS", shape=cylinder, fillcolor="#f3d0cc"];
+    exp [label="exports/ (SAP downloads)\nSAP_EXPORT_BOM.csv\nSAP_EXPORT_COSTED_BOM.csv\nSAP_EXPORT_PRICE_CONDITIONS.csv\nSE16_LFA1 / MARA / TCURR.txt", fillcolor="#fff4d6"];
+    com [label="company_files/ (Excel)\nprice_lists/PriceList_*.xlsx\nOld Product Bom/OldBOM_FY2025_*.xlsx", fillcolor="#fff4d6"];
+    db -> sap [style=dashed, arrowhead=none]; sap -> exp [label="EXPORT screen"];
+  }
+  subgraph cluster_new { label="NEW: Price change explainer (local, 127.0.0.1)"; style="rounded"; color="#1f4e79"; fontname="Helvetica-Bold"; fontsize=11;
+    safe [label="safe_files.py\ntype/size/zip-bomb checks\nformulas never run", fillcolor="#e3eef8"];
+    readers [label="sap_reader.py + excel_reader.py\nclean: comma decimals, trailing minus,\n4 layouts, 3 date formats, text prices", fillcolor="#e3eef8"];
+    link [label="dataset.py\nsupplier name matching to LFA1\nremark classes, injection check", fillcolor="#e3eef8"];
+    ana [label="analysis.py (all maths in code)\nre-cost = SAP rule, check vs SAP\nold vs new BOM, contribution,\nprice vs exchange-rate split,\nconflict + data-quality flags", fillcolor="#e3eef8"];
+    exp_ai [label="explain.py\nminimal payload, prompt explain_v1\nvalidate: ids, themes, numbers,\nwords grounded in remarks\nfallback without AI", fillcolor="#e3eef8"];
+    llm [label="llm.py\ntimeout, retries, daily limit,\nrun log logs/run_log.jsonl", fillcolor="#e3eef8"];
+    web [label="app.py + templates\nproduct page, sources (file/sheet/row),\nCSV export, data checks, setup pop-up", fillcolor="#e3eef8"];
+    cfg [label="config.py\n.env (developer) then\n%APPDATA%\\PriceChangeExplainer\\settings.json", fillcolor="#eef2f6"];
+  }
+  openai [label="OpenAI API\n(model from LLM_MODEL)", fillcolor="#e9e3f5", color="#6b4fa0"];
+  user [label="Procurement officer\n(browser)", shape=ellipse, fillcolor="#e3f5ea"];
+  exp -> safe [label="read only"]; com -> safe [label="read only"];
+  safe -> readers -> link -> ana -> exp_ai -> llm;
+  llm -> openai [label="HTTPS, key from settings\nonly changed items + remarks"]; openai -> llm [label="JSON answer"];
+  ana -> web; exp_ai -> web; web -> user [label="answer + sources"]; user -> web [label="choose product"];
+  cfg -> llm [style=dotted]; cfg -> web [style=dotted];
+}

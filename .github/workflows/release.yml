@@ -1,0 +1,44 @@
+name: release
+# Builds the Windows installer on a Windows runner when a tag like v1.0.0 is pushed,
+# and attaches it to the GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Test (stand-in model, no key, no cost)
+        run: python -m pytest -q tests
+      - name: Freeze with PyInstaller
+        run: pyinstaller --noconfirm installer/PriceChangeExplainer.spec
+      - name: Check no secrets in the bundle
+        shell: bash
+        run: |
+          ! grep -rIl "sk-[A-Za-z0-9_-]\{20,\}" dist/ || (echo "key found in bundle" && exit 1)
+          test ! -f dist/PriceChangeExplainer/.env
+      - name: Build installer with Inno Setup
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart("v")
+          if (-not ($ver -match '^\d')) { $ver = "0.0.0" }
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" installer\PriceChangeExplainer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: installer/Output/*.exe
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/Output/*.exe

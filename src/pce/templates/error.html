@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Something needs attention</h1>
+<p class="error">{{ message }}</p>
+<p><a class="btn" href="{{ url_for('setup') }}">Open settings</a> <a class="btn secondary" href="{{ url_for('index') }}">Back to products</a></p>
+{% endblock %}
