@@ -2,7 +2,7 @@
 
 ![Architecture](docs/architecture.png)
 
-(Source of the diagram: `docs/architecture.dot`, drawn with Graphviz.)
+(Source: `docs/architecture.svg`, drawn by `docs/diagram/draw.py`; run `python docs/diagram/draw.py` to redraw the SVG.)
 
 ## What comes from the legacy system (read only) and what is new
 
