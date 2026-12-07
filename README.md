@@ -90,8 +90,7 @@ in under a minute, with each reason quoted and traceable, and the gaps (blank or
 | Numbers look old | Press **Re-create SAP downloads** in SAP's EXPORT screen, then **Reload the files**. |
 
 ## Demo video
-<!-- Paste the GitHub video link here on its own line (drag the .mp4 into the README editor on GitHub). Up to 3 minutes. -->
-VIDEO LINK HERE
+**[Watch the demo (2:46, silent with captions)](docs/demo/demo.mp4)**: why the Rice Cooker 1.8L cost rose 6.17%, the AI answer with its sources, the blank-remark and price-conflict hard cases, and the data checks.
 
 ## Architecture
 
