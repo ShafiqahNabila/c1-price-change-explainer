@@ -6,6 +6,7 @@ LLM_PROVIDER=fake gives a stand-in model that costs nothing: used by the tests.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import time
 from datetime import datetime, timezone
@@ -31,7 +32,10 @@ class LLMError(Exception):
 
 
 def _is_reasoning_model(model: str) -> bool:
-    return model.startswith(("gpt-5", "o1", "o3", "o4"))
+    """Newer models (gpt-5 and later, o-series) take max_completion_tokens and no temperature."""
+    import re
+    m = re.match(r"gpt-(\d+)", model)
+    return bool(m and int(m.group(1)) >= 5) or bool(re.match(r"o\d", model))
 
 
 def cost_usd(model: str, tokens_in: int, tokens_out: int):
@@ -154,10 +158,18 @@ class Client:
                     record.update(status="key_rejected", http=r.status_code)
                     self._log(record)
                     raise LLMError("The AI service rejected the key (revoked or wrong). Open Settings to enter a new key.")
-                if r.status_code == 400:
+                if r.status_code == 400 and attempt == 0 and re.search(r"unsupported|not supported|temperature|max_tokens|reasoning_effort", r.text, re.I):
+                    # the model rejects a parameter: retry once with the newer, minimal parameter set
+                    body.pop("temperature", None)
+                    body.pop("reasoning_effort", None)
+                    if "max_tokens" in body:
+                        body["max_completion_tokens"] = body.pop("max_tokens")
+                    continue
+                if r.status_code in (400, 404):
                     record.update(status="bad_request", http=r.status_code, detail=r.text[:300])
                     self._log(record)
-                    raise LLMError(f"The AI service refused the request for model '{self.model}'. Check the model name in Settings.")
+                    hint = "the model name is not available to this key" if r.status_code == 404 or "model" in r.text.lower() else "the request was refused"
+                    raise LLMError(f"The AI service refused the request for model '{self.model}' ({hint}). Choose another model in Settings, for example gpt-5-mini.")
                 last_err = f"the AI service answered with status {r.status_code}"
             time.sleep(min(2 ** attempt, 4))
         record.update(status="failed", error=last_err, latency_s=round(time.time() - started, 3))
