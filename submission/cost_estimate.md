@@ -30,10 +30,14 @@ asking the same product twice costs once. `DAILY_AI_CALL_LIMIT` (default 200) ca
 After running `python scripts/evaluate.py --models gpt-6-luna gpt-5.6-luna`, run `python scripts/cost_from_log.py` and
 copy the table here:
 
-| Model | Questions (calls) | Tokens in per question | Tokens out per question | Seconds per question | USD per question |
-| --- | --- | --- | --- | --- | --- |
-| gpt-6-luna | _fill from log_ | | | | |
-| gpt-5.6-luna | _fill from log_ | | | | |
+Measured on 7 December 2026 (`python scripts/cost_from_log.py`, run log: `logs/run_log_submission.jsonl`):
 
-If the logged cost per question differs from the estimate above by more than about 20%, explain why here (most likely:
-more reasoning tokens than assumed).
+| Model | Successful calls | Tokens in per question | Tokens out per question | Seconds per question | USD per question | Estimate |
+| --- | --- | --- | --- | --- | --- | --- |
+| gpt-6-luna | 7 | 7,052 | 2,425 | 13.4 | **0.00192** | 0.0019 |
+| gpt-5.6-luna | 5 | 7,205 | 2,598 | 22.2 | **0.00456** | 0.0042 |
+
+**Check:** the measured cost is within 1% of the estimate for `gpt-6-luna` and 9% for `gpt-5.6-luna`. Input was about 7,100 tokens
+rather than 6,000, because the products in the test set have more changed items than average, but output was lower than assumed.
+At 100 questions a month, `gpt-6-luna` costs about **USD 0.19**. (The log also holds 2 calls that failed on 6 December, before the
+fix for newer models; failed calls are not charged.)

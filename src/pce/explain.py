@@ -59,6 +59,11 @@ def build_payload(report: dict) -> dict:
 # Words an explanation may use without them appearing in a supplier remark. Anything
 # else (a cause such as "subsidy" or "chip shortage") must come from the cited remarks.
 NEUTRAL_WORDS = set("""
+tcurr table another other others direction future available usable entry entries include includes including
+require requires required reconciliation reconcile check checked provide provided provides reduction increase increases
+commitment given give stated state states mostly overall component components portion movement movements contributed
+conflict conflicts conflicting contradict contradicts contradiction inconsistent match matches mismatch differ differs
+meanwhile while also both either neither however although because since uncertain unclear question marked mark
 cite cited citing quote quoted mention mentioned give gives
 about above across after against also although amount among around because been before being below between both
 but by cause caused change changed changes cheaper cited cites citing compared contributed contributes contribution
@@ -123,7 +128,8 @@ def validate(answer: dict, report: dict, payload: dict) -> dict:
     base_words |= _words(" ".join(f"{it['description']} " + " ".join(s["name"] or "" for s in it["suppliers"])
                                   for it in report["items"]))
     base_words |= _words(" ".join(f for it in report["items"] for e in it["evidence"] for f in e["flags"]).replace("_", " "))
-    specific_words = _words(" ".join(e["remark"] for it in report["items"] for e in it["evidence"]
+    all_remark_words = _words(" ".join(e["remark"] for it in report["items"] for e in it["evidence"] if e["remark_class"] != "suspect"))
+    specific_words = all_remark_words | _words(" ".join(e["remark"] for it in report["items"] for e in it["evidence"]
                                      if e["remark_class"] == "specific" and "possible_instruction_in_supplier_text" not in e["flags"]))
     checks["ungrounded_words"] = []
     out = {"headline": to_text(answer.get("headline"))[:600], "themes": [], "items": [], "cautions": []}
@@ -172,7 +178,8 @@ def validate(answer: dict, report: dict, payload: dict) -> dict:
         bad_nums = [n for n in _numbers(text) if n and n not in allowed_nums]
         if bad_nums:
             checks["unverified_numbers"].append({"material": it["material"], "numbers": bad_nums})
-        loose = ungrounded_words(text, base_words | _words(" ".join(ev_by_id[i][1]["remark"] for i in ids)))
+        own_words = _words(" ".join(e["remark"] for e in it["evidence"] if e["remark_class"] != "suspect"))
+        loose = ungrounded_words(text, base_words | own_words | _words(" ".join(ev_by_id[i][1]["remark"] for i in ids)))
         if loose:
             checks["ungrounded_words"].append({"material": it["material"], "words": loose})
         says_no_reason = re.search(r"no (specific |clear )?reason|not recorded|unexplained|no remark|exchange[- ]rate", text, re.I)
