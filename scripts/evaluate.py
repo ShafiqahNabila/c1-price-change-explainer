@@ -104,6 +104,14 @@ def main(argv=None):
     t0 = time.time()
     base = dataset.load(ex, co)
     load_s = time.time() - t0
+    have = {p["product"] for p in base.products()}
+    missing = sorted({q["product"] for q in qs} - have)
+    if missing:
+        sys.exit(f"The test products {', '.join(missing)} are not in the SAP export folder.\n"
+                 f"  SAP_EXPORT_DIR    = {ex}\n  COMPANY_FILES_DIR = {co}\n"
+                 f"Point both settings (in .env) at the FULL legacy folders, not sample_data "
+                 f"(the sample only has {', '.join(sorted(have)) or 'no products'}).\n"
+                 + "".join(f"  file problem: {i['file']}: {i['detail']}\n" for i in base.issues[:5]))
     results = {"date": time.strftime("%Y-%m-%d %H:%M"), "load_seconds": round(load_s, 2), "models": {}}
     for model in models:
         settings = {**s, "LLM_MODEL": model if model != "fake" else "fake", "LLM_PROVIDER": "fake" if model == "fake" else "openai"}
