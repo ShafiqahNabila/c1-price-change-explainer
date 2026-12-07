@@ -1,23 +1,61 @@
+{% set lab = {'explained':('ok','reason given'),'partly_explained':('warn','partly'),'unexplained':('bad','no specific reason'),'exchange_rate_only':('warn','exchange rate only'),'unchanged':('','unchanged'),'bom_change':('warn','BOM change')} %}
 {% if meta.error %}<p class="notice">{{ meta.error }}</p>{% endif %}
-{% if a.fact_line %}<p><b>{{ a.fact_line }}</b></p><p>{{ a.headline }}</p>{% else %}<p><b>{{ a.headline }}</b></p>{% endif %}
-{% if meta.mode == 'ai' %}
-<p class="src">Answer by {{ meta.model }} &middot; prompt {{ meta.prompt_version }} &middot; {{ meta.tokens_in }} tokens in, {{ meta.tokens_out }} out &middot; {{ meta.latency_s }} s &middot;
-  {% if a.checks_passed %}<span class="pill ok">✓ every cited reason found in the data</span>
-  {% else %}<span class="pill warn">some AI statements were removed: not supported by the data</span>{% endif %}</p>
-{% else %}<p class="src">Rule-based summary (no AI).</p>{% endif %}
 
-{% if a.themes %}<h3>Reasons given by suppliers, by theme</h3>
-<ul>{% for th in a.themes %}<li><b>{{ th.theme }}</b>: {{ th.summary }}
-  <ul>{% for i in th.evidence_ids[:6] %}{% set e = ev[i] %}<li><span class="quote">&ldquo;{{ e.remark }}&rdquo;</span> &mdash; {{ e.supplier }}, {{ items[e.material].description }}, {{ e.effective }}
-     <span class="src">{{ e.source_label }}</span></li>{% endfor %}
-  {% if th.evidence_ids|length > 6 %}<li class="muted">and {{ th.evidence_ids|length - 6 }} more</li>{% endif %}</ul></li>{% endfor %}</ul>{% endif %}
+<div class="summary">
+  <p class="summary-main">{{ a.fact_line or a.headline }}</p>
+  {% if a.fact_line and a.headline %}<p>{{ a.headline }}</p>{% endif %}
+  <p class="src">
+    {% if meta.mode == 'ai' %}
+      {% if a.checks_passed %}<span class="pill ok">✓ every reason found in the data</span>
+      {% else %}<span class="pill warn">some AI statements removed: not supported by the data</span>{% endif %}
+      {{ meta.model }} &middot; prompt {{ meta.prompt_version }} &middot; {{ meta.tokens_in }} in / {{ meta.tokens_out }} out tokens &middot; {{ meta.latency_s }} s
+    {% else %}<span class="pill">rule-based summary, no AI</span>{% endif %}
+  </p>
+</div>
+
+{% if a.themes %}
+<h3>Reasons given by suppliers, by theme</h3>
+<div class="table-wrap"><table class="compact">
+<colgroup><col style="width:17%"><col style="width:7%"><col style="width:26%"><col style="width:50%"></colgroup>
+<thead><tr><th>Theme</th><th class="num">Remarks</th><th>Items</th><th>What the suppliers said</th></tr></thead>
+<tbody>
+{% for th in a.themes %}{% set evs = th.evidence_ids|map('ev_get', ev)|select|list %}
+<tr>
+  <td><b>{{ th.theme }}</b></td>
+  <td class="num">{{ evs|length }}</td>
+  <td>{{ evs|map(attribute='material')|unique|map('item_name', items)|join(', ') }}</td>
+  <td>
+    {% if th.summary and not th.summary[:1].isdigit() %}<div class="muted">{{ th.summary }}</div>{% endif %}
+    {% for e in evs[:2] %}<div><span class="quote">&ldquo;{{ e.remark }}&rdquo;</span> <span class="src">{{ e.supplier|title }} &middot; <span title="{{ e.source_label }}">{{ e.source|short_src }}</span></span></div>{% endfor %}
+    {% if evs|length > 2 %}
+    <details><summary>Show all {{ evs|length }} remarks</summary>
+      <table class="inner"><thead><tr><th>Remark</th><th>Supplier</th><th>Item</th><th>Effective</th><th>Source</th></tr></thead>
+      {% for e in evs %}<tr><td class="quote">&ldquo;{{ e.remark }}&rdquo;</td><td>{{ e.supplier|title }}</td><td>{{ e.material }}</td><td class="nowrap">{{ e.effective }}</td><td class="src" title="{{ e.source_label }}">{{ e.source|short_src }}</td></tr>{% endfor %}
+      </table>
+    </details>{% endif %}
+  </td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
 
 <h3>Item by item</h3>
-<ul>{% for x in a["items"] %}{% set it = items[x.material] %}
-<li><a href="#item-{{ x.material }}">{{ x.material }} {{ it.description }}</a> ({{ '%+.4f' % it.contribution }} MYR):
-  {{ x.explanation }}
-  {% if x.source != 'ai' and meta.mode == 'ai' %}<span class="pill warn">{{ x.source }}</span>{% endif %}
-  {% if x.evidence_ids %}<br><span class="src">Sources: {% for i in x.evidence_ids %}{{ ev[i].source_label }}{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
-</li>{% endfor %}</ul>
+<div class="table-wrap"><table class="compact">
+<colgroup><col style="width:16%"><col style="width:10%"><col style="width:12%"><col style="width:44%"><col style="width:18%"></colgroup>
+<thead><tr><th>Item</th><th class="num">Effect (MYR)</th><th>Reason</th><th>Explanation</th><th class="hide-sm">Sources</th></tr></thead>
+<tbody>
+{% for x in a["items"] %}{% set it = items[x.material] %}
+<tr>
+  <td class="nowrap"><a href="#item-{{ x.material }}"><b>{{ x.material }}</b></a><br><span class="muted">{{ it.description|title }}</span></td>
+  <td class="num {{ 'up' if it.contribution > 0.00005 else ('down' if it.contribution < -0.00005 else '') }}">{{ '%+.4f' % it.contribution }}</td>
+  <td><span class="pill {{ lab[it.status][0] }}">{{ lab[it.status][1] }}</span></td>
+  <td>{{ x.explanation }}{% if x.source != 'ai' and meta.mode == 'ai' %} <span class="pill warn" title="{{ x.source }}">rule text</span>{% endif %}</td>
+  <td class="src hide-sm">{% if x.evidence_ids %}<div class="muted">PriceList_{{ x.material }}</div>{% endif %}{% for line in x.evidence_ids|rows_by_sheet(ev) %}<div>{{ line }}</div>{% endfor %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
 
-{% if a.cautions %}<h3>Cautions</h3><ul>{% for c in a.cautions %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+{% if a.cautions %}
+<h3>Cautions</h3>
+<table class="compact"><tbody>
+{% for c in a.cautions %}<tr><td style="width:2em">⚠</td><td>{{ c }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
