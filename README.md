@@ -1,4 +1,4 @@
-# Price change explainer
+# Capstone 1 - Price Change Explainer (Scenario 1)
 
 Tells procurement at Randicor Epic Sdn Bhd, in under a minute, **why a product's cost changed since last year**: which items went up or down, how much each one contributes, and the reason each supplier gave, with every reason traced back to its file, sheet and row.
 
