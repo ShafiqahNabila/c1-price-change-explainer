@@ -101,3 +101,14 @@ def test_run_log_written(ds, tmp_path):
     rec = json.loads(log.splitlines()[-1])
     assert rec["prompt_version"] == "explain_v1" and rec["tokens_in"] > 0 and "latency_s" in rec
     assert "LLM_API_KEY" not in log and "sk-" not in log
+
+
+def test_dates_and_ids_are_not_invented_numbers(ds):
+    r = analysis.compare_product(ds, "200001")
+    p = explain.build_payload(r)
+    item = next(i for i in r["items"] if i["material"] == "100018")
+    ev = next(e for e in item["evidence"] if e["remark_class"] == "specific")
+    ans = {"headline": "", "themes": [], "cautions": [],
+           "items": [{"material": "100018", "explanation": f"{ev['supplier']} cites {ev['remark']} from {ev['effective']} ({ev['id']}).", "evidence_ids": [ev["id"]]}]}
+    checked = explain.validate(ans, r, p)
+    assert not checked["checks"]["unverified_numbers"] or all(c["material"] == "headline" for c in checked["checks"]["unverified_numbers"])

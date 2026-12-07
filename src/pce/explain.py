@@ -95,6 +95,8 @@ def ungrounded_words(text: str, allowed: set[str]) -> list[str]:
 
 
 def _numbers(text: str) -> set[str]:
+    # dates (2026-09-01) and evidence ids (100018:22) are not amounts
+    text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{6}:\d+\b", " ", text or "")
     return {m.rstrip(".").lstrip("+-").replace(",", "") for m in re.findall(r"[-+]?\d[\d,]*\.?\d*", text or "")}
 
 
