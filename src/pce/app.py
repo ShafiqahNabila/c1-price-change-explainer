@@ -62,6 +62,30 @@ def create_app() -> Flask:
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
+    def short_src(src):
+        """'PriceList_100010_ALUMINIUM_DIECAST_BASE.xlsx', 'PRICE LIST', 20 -> '100010 · PRICE LIST · row 20'."""
+        if not src:
+            return ""
+        import re as _re
+        m = _re.search(r"_(\d{6})_", src.get("file", ""))
+        head = m.group(1) if m else src.get("file", "")
+        return " · ".join(x for x in [head, src.get("sheet") or "", f"row {src.get('row')}"] if x)
+
+    app.jinja_env.filters["short_src"] = short_src
+
+    def rows_by_sheet(ids, ev):
+        """Evidence ids of one item -> ['PRICE LIST · rows 20, 21, 22', ...] (the item is already shown)."""
+        groups = {}
+        for i in ids:
+            e = ev.get(i)
+            if e:
+                groups.setdefault(e["source"].get("sheet") or e["source"].get("file"), []).append(e["source"]["row"])
+        return [f"{sheet} · row{'s' if len(rows) > 1 else ''} {', '.join(str(r) for r in sorted(rows))}" for sheet, rows in groups.items()]
+
+    app.jinja_env.filters["rows_by_sheet"] = rows_by_sheet
+    app.jinja_env.filters["ev_get"] = lambda i, ev: ev.get(i)
+    app.jinja_env.filters["item_name"] = lambda m, items: (items.get(m, {}).get("description") or m).title()
+
     @app.before_request
     def need_setup():
         local_only()

@@ -126,6 +126,12 @@ folder and `COMPANY_FILES_DIR` at its `company_files` folder, or set `USE_SAMPLE
   Flag: the price list says Dongguan USD 2.64 from 1 Sep 2026, SAP says USD 2.46; SAP's price is used.
 - 100012 Copper Heating Coil fell 0.6018 and **no reason is recorded**: all three suppliers' 2026 remarks are blank.
 
+The answer, as tables (themes, then one row per item with its status, explanation and sources):
+
+![Reasons by theme](docs/img/answer_themes.png)
+
+![Item by item](docs/img/answer_items.png)
+
 ![Item detail](docs/img/items.png)
 
 ## Time saved
