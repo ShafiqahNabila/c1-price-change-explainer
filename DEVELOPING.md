@@ -44,7 +44,7 @@ model, prompt injection, fallback without AI, the settings order, local-only acc
 
 ## Evaluation and cost (uses your key, costs a few US cents)
 ```powershell
-python scripts/evaluate.py --models gpt-5-mini gpt-4.1-mini   # needs the FULL folders, not the sample
+python scripts/evaluate.py --models gpt-6-luna gpt-5.6-luna   # needs the FULL folders, not the sample
 python scripts/cost_from_log.py                               # tokens, time and cost per question from logs/run_log.jsonl
 python scripts/evaluate.py --fake                             # free dry run
 ```

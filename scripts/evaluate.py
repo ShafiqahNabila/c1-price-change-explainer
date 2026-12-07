@@ -1,6 +1,6 @@
 """Evaluate the AI explanation on the test set, for one or more models.
 
-    python scripts/evaluate.py --models gpt-5-mini gpt-4.1-mini
+    python scripts/evaluate.py --models gpt-6-luna gpt-5.6-luna
     python scripts/evaluate.py --fake            # free dry run with the stand-in model
 
 Needs SAP_EXPORT_DIR and COMPANY_FILES_DIR (the FULL legacy folders: the test products
@@ -94,7 +94,7 @@ def score(q: dict, report: dict, res: dict) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", nargs="+", default=["gpt-5-mini", "gpt-4.1-mini"])
+    ap.add_argument("--models", nargs="+", default=["gpt-6-luna", "gpt-5.6-luna"])
     ap.add_argument("--fake", action="store_true", help="stand-in model, no key, no cost")
     a = ap.parse_args(argv)
     s = config.get_settings()

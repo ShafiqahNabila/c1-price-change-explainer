@@ -18,6 +18,8 @@ from . import config
 
 # USD per 1M tokens (input, output). Source: https://developers.openai.com/api/docs/pricing
 PRICES = {
+    "gpt-6-luna": (0.10, 0.50),
+    "gpt-5.6-luna": (0.20, 1.20),
     "gpt-5-mini": (0.25, 2.00),
     "gpt-5-nano": (0.05, 0.40),
     "gpt-5": (1.25, 10.00),

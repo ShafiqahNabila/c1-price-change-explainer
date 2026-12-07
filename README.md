@@ -72,8 +72,8 @@ in under a minute, with each reason quoted and traceable, and the gaps (blank or
    ![First-run pop-up](docs/img/setup.png)
 5. **Use it:** choose a product. The comparison appears at once; press **Explain with AI** for the written answer.
 
-**Your key, your cost.** The key is yours and OpenAI charges your account: about **USD 0.006 per question** with
-`gpt-5-mini` (see [submission/cost_estimate.md](submission/cost_estimate.md)). Settings are saved in
+**Your key, your cost.** The key is yours and OpenAI charges your account: about **USD 0.002 per question** with
+`gpt-6-luna` (see [submission/cost_estimate.md](submission/cost_estimate.md)). Settings are saved in
 `%APPDATA%\PriceChangeExplainer\settings.json` on your computer only; the page never shows the key again in full.
 **Uninstall** from Windows Settings > Apps; it asks whether to remove your data too (default: no).
 
@@ -154,8 +154,8 @@ run (see [submission/evaluation_results.md](submission/evaluation_results.md)).
 Time saved: **about 76 minutes per question (90%)**.
 
 ## Cost estimate
-`gpt-5-mini`, about 6,000 input and 2,500 output tokens (output includes reasoning tokens) per question: about **USD 0.006 per question**,
-about USD 0.60 a month at 100 questions. Price source and the check against the run log: [submission/cost_estimate.md](submission/cost_estimate.md).
+`gpt-6-luna`, about 6,000 input and 2,500 output tokens (output includes reasoning tokens) per question: about **USD 0.002 per question**,
+about USD 0.19 a month at 100 questions. Price source and the check against the run log: [submission/cost_estimate.md](submission/cost_estimate.md).
 
 ## Evaluation
 8 test questions on products kept unseen while building (200009 to 200012), including blank and vague remarks, several
