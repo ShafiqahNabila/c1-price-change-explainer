@@ -1,6 +1,16 @@
 # Capstone 1 - Price Change Explainer (Scenario 1)
 
-Tells procurement at Randicor Epic Sdn Bhd, in under a minute, **why a product's cost changed since last year**: which items went up or down, how much each one contributes, and the reason each supplier gave, with every reason traced back to its file, sheet and row.
+## About this project
+This is **Scenario 1** of my Capstone 1 project for **Randicor Epic Sdn Bhd**: a Windows desktop tool for the **procurement** team that answers one question, **"why did this product's cost change since last year?"**, in under a minute instead of over an hour by hand. It works with the company's existing way of working (suppliers email prices, the item manager keeps one Excel price list per item) and leaves the legacy SAP system untouched.
+
+- **Reads, never writes:** it reads the six SAP export files and the 61 company Excel workbooks (four different price-list layouts) and cleans them in code. There is no database access and no source file is edited.
+- **Re-costs with SAP's own rule** (average of valid supplier prices ÷ per × exchange rate on the costing date). This reproduces SAP's costed BOM for **all 12 products**, shown as a "Checked" label.
+- **Splits each change item by item** against last year's frozen BOM, into the effect of supplier prices and the effect of exchange rates. Items are sorted by effect and share of the change.
+- **Explain with AI** (OpenAI, `gpt-6-luna`) turns the suppliers' own remarks into reasons grouped by theme. Every reason, number and source (file, sheet and row) is checked before it is shown, and a rule-based answer is used if the AI fails or is switched off.
+- **Gaps are shown honestly:** blank remarks show as "no specific reason", vague remarks are listed as cautions, and Excel prices that disagree with SAP are flagged (for example item 100018). A Data checks page lists every row that needs attention.
+- **Packaged for users:** a Windows installer with a first-run setup for the OpenAI key, a daily AI limit and a run log of every AI call.
+
+**Results:** the AI evaluation found 13/13 expected reasons and 8/8 cautions with gpt-6-luna, with no made-up reasons, at about USD 0.0019 and 13.4 s per question ([submission/evaluation.md](submission/evaluation.md)).
 
 - Author: Shafiqah Nabila
 - Licence: MIT ([LICENSE](LICENSE))
@@ -90,7 +100,11 @@ in under a minute, with each reason quoted and traceable, and the gaps (blank or
 | Numbers look old | Press **Re-create SAP downloads** in SAP's EXPORT screen, then **Reload the files**. |
 
 ## Demo video
-**[Watch the demo (2:46, silent with captions)](docs/demo/demo.mp4)**: why the Rice Cooker 1.8L cost rose 6.17%, the AI answer with its sources, the blank-remark and price-conflict hard cases, and the data checks.
+Why the Rice Cooker 1.8L cost rose 6.17%, the AI answer with its sources, the blank-remark and price-conflict hard cases, and the data checks. (2:46, silent with captions)
+
+<video src="https://raw.githubusercontent.com/ShafiqahNabila/c1-price-change-explainer/main/docs/demo/demo.mp4" controls width="100%"></video>
+
+If the player does not appear, [open the video here](docs/demo/demo.mp4).
 
 ## Architecture
 
